@@ -1,4 +1,5 @@
 
+
 name: Build My Store APK
 
 on:
@@ -17,7 +18,7 @@ jobs:
       - name: Extract Android Project
         run: |
           unzip -q MyStoreAndroid_Starter.zip -d extracted
-          FILE=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          FILE=$(find extracted \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
           if [ -z "$FILE" ]; then
             echo "Gradle project not found"
             exit 1
@@ -33,12 +34,16 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-             cmdline-tools-version: '15859902'
+          cmdline-tools-version: '15859902'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Fix Java Kotlin Compatibility
+        run: |
+          find "$PROJECT_DIR" -type f \( -name "*.gradle" -o -name "*.gradle.kts" \) -exec sed -i 's/VERSION_1_8/VERSION_17/g' {} +
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
