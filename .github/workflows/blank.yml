@@ -1,5 +1,4 @@
 
-
 name: Build My Store APK
 
 on:
@@ -18,11 +17,14 @@ jobs:
       - name: Extract Android Project
         run: |
           unzip -q MyStoreAndroid_Starter.zip -d extracted
+
           FILE=$(find extracted \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+
           if [ -z "$FILE" ]; then
             echo "Gradle project not found"
             exit 1
           fi
+
           echo "PROJECT_DIR=$(dirname "$FILE")" >> $GITHUB_ENV
 
       - name: Setup Java
@@ -43,10 +45,23 @@ jobs:
 
       - name: Fix Java Kotlin Compatibility
         run: |
-          find "$PROJECT_DIR" -type f \( -name "*.gradle" -o -name "*.gradle.kts" \) -exec sed -i 's/VERSION_1_8/VERSION_17/g' {} +
+          cat > "$RUNNER_TEMP/jvm17.gradle" <<'EOF'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+
+              tasks.configureEach { task ->
+                  if (task.class.name.contains('KotlinCompile')) {
+                      task.kotlinOptions.jvmTarget = '17'
+                  }
+              }
+          }
+          EOF
 
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: gradle -I "$RUNNER_TEMP/jvm17.gradle" -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
